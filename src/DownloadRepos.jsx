@@ -6,14 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  Stack,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Alert, CircularProgress, Stack } from "@mui/material";
 import { Check, FileDownloadOutlined } from "@mui/icons-material";
 import { enqueueSnackbar } from "notistack";
 import { getJson, postEmpty } from "pankosmia-lib/http";
@@ -76,8 +69,6 @@ function Door43ResourceList({
 export default function DownloadRepos() {
   const { debugRef } = useContext(debugContext);
   const { i18nRef } = useContext(i18nContext);
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [remoteRepos, setRemoteRepos] = useState(null);
   const [localSummaries, setLocalSummaries] = useState(null);
   const [error, setError] = useState("");
@@ -221,13 +212,6 @@ export default function DownloadRepos() {
       isOpen
       closeFn={closeDialog}
       fullHeight
-      header={
-        isMobile ? (
-          <Button onClick={closeDialog} sx={{ alignSelf: "end" }}>
-            {t("cancel")}
-          </Button>
-        ) : null
-      }
       actionsButtonArray={PanDialogActionsArray({
         onlyCloseButton: true,
         closeLabel: t("cancel"),
