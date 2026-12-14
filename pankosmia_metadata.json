@@ -141,7 +141,16 @@
     },
     "search": {
       "en": "Search",
-      "es": "Buscar"
+      "es": "Buscar",
+      "fr": "Rechercher"
+    },
+    "catalog_error": {
+      "en": "Could not load Door43 resources or local metadata.",
+      "fr": "Impossible de charger les ressources Door43 ou les métadonnées locales."
+    },
+    "local_metadata_error": {
+      "en": "Could not refresh local metadata.",
+      "fr": "Impossible d'actualiser les métadonnées locales."
     },
     "title_search_door43": {
       "en": "Search on Door43",
