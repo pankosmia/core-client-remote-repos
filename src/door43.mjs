@@ -28,8 +28,7 @@ export async function downloadBurrito({
   }
   const [, owner, repo] = remoteRepoPath.split("/");
   const branches = await getJson(
-    `https://${DOOR43_HOST}/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`,
-    debug,
+    `/api/gitea/remote-repos/${DOOR43_HOST}/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
   );
   if (!branches.ok) return branches;
   if (!Array.isArray(branches.json)) {

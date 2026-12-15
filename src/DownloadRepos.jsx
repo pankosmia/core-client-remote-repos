@@ -17,14 +17,13 @@ import {
   PanAdvancedDialog,
   PanDialogActionsArray,
   PanListTable,
-  SelectRessourcesHeader,
 } from "pankosmia-rcl";
 import {
   createDoor43List,
   DOOR43_HOST,
   downloadBurrito as performDownload,
 } from "./door43.mjs";
-
+import SelectResourcesHeader from "./SelectResourcesHeader.jsx";
 const SOURCE_NAME = "BurritoTruck";
 const SOURCE_PATH = `${DOOR43_HOST}/${SOURCE_NAME}`;
 
@@ -54,7 +53,7 @@ function Door43ResourceList({
 
   return (
     <Stack spacing={2} sx={{ mt: 2 }}>
-      <SelectRessourcesHeader list={list} onFilter={setFiltered} />
+      <SelectResourcesHeader list={list} onFilter={setFiltered} />
       <PanListTable
         list={visibleList}
         onItemClick={onItemClick}
