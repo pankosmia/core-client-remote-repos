@@ -148,6 +148,30 @@
       "en": "Could not load Door43 resources or local metadata.",
       "fr": "Impossible de charger les ressources Door43 ou les métadonnées locales."
     },
+    "door43_search_error": {
+      "en": "Could not search Door43.",
+      "fr": "Impossible de rechercher sur Door43."
+    },
+    "updates_check_error": {
+      "en": "Could not check for updates.",
+      "fr": "Impossible de vérifier les mises à jour."
+    },
+    "owner_search_error": {
+      "en": "Could not search Door43 users and organizations.",
+      "fr": "Impossible de rechercher les utilisateurs et organisations Door43."
+    },
+    "owner_search_refine": {
+      "en": "Only the first 50 users are shown. Refine your search.",
+      "fr": "Seuls les 50 premiers utilisateurs sont affichés. Précisez votre recherche."
+    },
+    "load_more": {
+      "en": "Load more",
+      "fr": "Afficher plus"
+    },
+    "retry_search": {
+      "en": "Retry",
+      "fr": "Réessayer"
+    },
     "local_metadata_error": {
       "en": "Could not refresh local metadata.",
       "fr": "Impossible d'actualiser les métadonnées locales."
@@ -179,6 +203,14 @@
     "failed": {
       "en": "Failed",
       "fr": "Echec"
+    },
+    "my_updates": {
+      "en": "My updates",
+      "fr": "Mes mises à jour"
+    },
+    "tc_ready": {
+      "en": "tc-ready",
+      "fr": "tc-ready"
     }
   }
 }

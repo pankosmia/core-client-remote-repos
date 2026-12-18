@@ -1,12 +1,5 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Alert, CircularProgress, Stack } from "@mui/material";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Alert, CircularProgress } from "@mui/material";
 import { Check, FileDownloadOutlined } from "@mui/icons-material";
 import { enqueueSnackbar } from "notistack";
 import { getJson, postEmpty } from "pankosmia-lib/http";
@@ -16,16 +9,9 @@ import {
   i18nContext,
   PanAdvancedDialog,
   PanDialogActionsArray,
-  PanListTable,
 } from "pankosmia-rcl";
-import {
-  createDoor43List,
-  DOOR43_HOST,
-  downloadBurrito as performDownload,
-} from "./door43.mjs";
-import SelectResourcesHeader from "./SelectResourcesHeader.jsx";
-const SOURCE_NAME = "BurritoTruck";
-const SOURCE_PATH = `${DOOR43_HOST}/${SOURCE_NAME}`;
+import { downloadBurrito as performDownload } from "./door43/download.js";
+import useDoor43ResourceList from "./resources/useDoor43ResourceList.jsx";
 
 function errorDetails(response) {
   const reason =
@@ -37,41 +23,13 @@ function errorDetails(response) {
     .join(" ");
 }
 
-function Door43ResourceList({
-  list,
-  onItemClick,
-  renderStartIcon,
-  updateFunction,
-  onUpdated,
-}) {
-  const [filtered, setFiltered] = useState(null);
-  const visibleList = useMemo(() => {
-    if (!filtered) return null;
-    const paths = new Set(filtered.map((entry) => entry.local_path));
-    return list.filter((entry) => paths.has(entry.local_path));
-  }, [filtered, list]);
-
-  return (
-    <Stack spacing={2} sx={{ mt: 2 }}>
-      <SelectResourcesHeader list={list} onFilter={setFiltered} />
-      <PanListTable
-        list={visibleList}
-        onItemClick={onItemClick}
-        renderStartIcon={renderStartIcon}
-        updateFunction={updateFunction}
-        onUpdated={onUpdated}
-      />
-    </Stack>
-  );
-}
-
 export default function DownloadRepos() {
   const { debugRef } = useContext(debugContext);
   const { i18nRef } = useContext(i18nContext);
-  const [remoteRepos, setRemoteRepos] = useState(null);
   const [localSummaries, setLocalSummaries] = useState(null);
   const [error, setError] = useState("");
   const [downloadStatus, setDownloadStatus] = useState({});
+  const [activeDownloads, setActiveDownloads] = useState(0);
   const downloadingRef = useRef(new Set());
   const requestIdRef = useRef(0);
   const t = (key) =>
@@ -81,34 +39,35 @@ export default function DownloadRepos() {
       "/api/burrito/metadata/summaries",
       debugRef.current,
     );
-    if (!response.ok) throw new Error(errorDetails(response));
+    if (!response.ok) return response;
     if (
       !response.json ||
       Array.isArray(response.json) ||
       typeof response.json !== "object"
     ) {
-      throw new Error("Invalid local metadata response");
+      return {
+        ok: false,
+        status: 0,
+        error: "Invalid local metadata response",
+      };
     }
     setLocalSummaries(response.json);
-    return response.json;
+    return response;
   }, [debugRef]);
 
   const loadCatalog = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    setRemoteRepos(null);
     setError("");
-    const [remoteResponse, localResponse] = await Promise.all([
-      getJson(`/api/gitea/remote-repos/${SOURCE_PATH}`, debugRef.current),
-      getJson("/api/burrito/metadata/summaries", debugRef.current),
-    ]);
+    const localResponse = await getJson(
+      "/api/burrito/metadata/summaries",
+      debugRef.current,
+    );
     if (requestId !== requestIdRef.current) return;
-    if (!remoteResponse.ok || !localResponse.ok) {
-      const failed = !remoteResponse.ok ? remoteResponse : localResponse;
-      setError(`${t("catalog_error")} ${errorDetails(failed)}`);
+    if (!localResponse.ok) {
+      setError(`${t("catalog_error")} ${errorDetails(localResponse)}`);
       return;
     }
     if (
-      !Array.isArray(remoteResponse.json) ||
       !localResponse.json ||
       Array.isArray(localResponse.json) ||
       typeof localResponse.json !== "object"
@@ -117,7 +76,6 @@ export default function DownloadRepos() {
       return;
     }
     setLocalSummaries(localResponse.json);
-    setRemoteRepos(remoteResponse.json);
   }, [debugRef, i18nRef]);
 
   useEffect(() => {
@@ -126,11 +84,6 @@ export default function DownloadRepos() {
       requestIdRef.current += 1;
     };
   }, [loadCatalog]);
-
-  const list = useMemo(() => {
-    if (!remoteRepos || !localSummaries) return null;
-    return createDoor43List(remoteRepos, localSummaries, SOURCE_PATH);
-  }, [remoteRepos, localSummaries]);
 
   const downloadBurrito = (_params, remoteRepoPath, postType) =>
     performDownload({
@@ -148,7 +101,15 @@ export default function DownloadRepos() {
 
   const refreshLocalSummaries = async () => {
     try {
-      await loadLocalSummaries();
+      const response = await loadLocalSummaries();
+      if (!response.ok) {
+        enqueueSnackbar(
+          `${t("local_metadata_error")} ${errorDetails(response)}`,
+          {
+            variant: "error",
+          },
+        );
+      }
     } catch (err) {
       enqueueSnackbar(`${t("local_metadata_error")} ${err.message}`, {
         variant: "error",
@@ -164,6 +125,7 @@ export default function DownloadRepos() {
     )
       return;
     downloadingRef.current.add(path);
+    setActiveDownloads(downloadingRef.current.size);
     setDownloadStatus((current) => ({ ...current, [path]: "downloading" }));
     try {
       const response = await downloadBurrito({ row: entry }, path, "clone");
@@ -194,48 +156,53 @@ export default function DownloadRepos() {
       );
     } finally {
       downloadingRef.current.delete(path);
+      setActiveDownloads(downloadingRef.current.size);
     }
   };
 
   const closeDialog = () => {
-    const returnType = new URLSearchParams(window.location.search).get(
-      "returnTypePage",
-    );
-    window.location.href =
-      returnType === "dashboard" ? "/clients/main" : "/clients/content";
+    if (downloadingRef.current.size > 0) return;
+    setTimeout(() => {
+      window.location = document.referrer || "/";
+    }, 300);
   };
+
+  const { header, content } = useDoor43ResourceList({
+    enabled: !error && Boolean(localSummaries),
+    localSummaries,
+    onItemClick: handleDownload,
+    renderStartIcon: (entry) => {
+      const status = getStatus(entry);
+      if (status === "downloading") return <CircularProgress size={20} />;
+      if (status === "downloaded") return <Check color="disabled" />;
+      return <FileDownloadOutlined />;
+    },
+    updateFunction: downloadBurrito,
+    onUpdated: refreshLocalSummaries,
+  });
 
   return (
     <PanAdvancedDialog
-      titleLabel={t("title_search_door43")}
+      titleLabel={t("row_download")}
       isOpen
       closeFn={closeDialog}
       fullHeight
+      header={!error && localSummaries ? header : null}
       actionsButtonArray={PanDialogActionsArray({
         onlyCloseButton: true,
-        closeLabel: t("cancel"),
+        closeLabel: t("close"),
         closeFn: closeDialog,
+        isCloseDisabled: activeDownloads > 0,
       })}
     >
       {error ? (
         <Alert severity="error" sx={{ mt: 2 }}>
           {error}
         </Alert>
-      ) : !list ? (
+      ) : !localSummaries ? (
         <CircularProgress sx={{ mt: 2 }} />
       ) : (
-        <Door43ResourceList
-          list={list}
-          onItemClick={handleDownload}
-          renderStartIcon={(entry) => {
-            const status = getStatus(entry);
-            if (status === "downloading") return <CircularProgress size={20} />;
-            if (status === "downloaded") return <Check color="disabled" />;
-            return <FileDownloadOutlined />;
-          }}
-          updateFunction={downloadBurrito}
-          onUpdated={refreshLocalSummaries}
-        />
+        content
       )}
     </PanAdvancedDialog>
   );
