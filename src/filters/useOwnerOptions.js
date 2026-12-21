@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { DOOR43_HOST } from "../door43/http.js";
 import { searchDoor43Owners } from "../door43/owners.js";
 
 export default function useOwnerOptions(
@@ -47,7 +46,7 @@ export default function useOwnerOptions(
             previous.map((option) => [option.value, option]),
           );
           result.owners.forEach((owner) => {
-            const value = `${DOOR43_HOST}/${owner.username}`.toLowerCase();
+            const value = `git.door43.org/${owner.username}`.toLowerCase();
             byValue.set(value, {
               value,
               label: owner.username,
@@ -58,7 +57,7 @@ export default function useOwnerOptions(
           setOwnerMatches({
             query: value,
             values: result.owners.map((owner) =>
-              `${DOOR43_HOST}/${owner.username}`.toLowerCase(),
+              `git.door43.org/${owner.username}`.toLowerCase(),
             ),
           });
           return [...byValue.values()];

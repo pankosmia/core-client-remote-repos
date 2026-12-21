@@ -1,5 +1,4 @@
 import { createRoot } from "react-dom/client";
-import App from "./App";
 import DownloadRepos from "./DownloadRepos";
 import "./index.css";
 import { SpSpa } from "pankosmia-rcl";

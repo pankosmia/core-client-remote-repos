@@ -1,4 +1,4 @@
-import { DOOR43_HOST, getDoor43Json } from "./http.js";
+import { getJsonResponse } from "./http.js";
 
 const MAX_CONCURRENT_REQUESTS = 6;
 
@@ -8,7 +8,7 @@ export async function findDoor43Updates(localSummaries, isCancelled) {
     .filter(
       ({ parts, summary }) =>
         parts.length === 3 &&
-        parts[0].toLowerCase() === DOOR43_HOST &&
+        parts[0].toLowerCase() === "git.door43.org" &&
         parts[1] &&
         parts[2] &&
         typeof summary?.timestamp === "number" &&
@@ -16,25 +16,46 @@ export async function findDoor43Updates(localSummaries, isCancelled) {
     );
   const results = new Array(localRepos.length);
   let nextIndex = 0;
+  const reposByOwner = new Map();
+  // Le type (org ou utilisateur) n'est pas connu depuis le chemin local.
+  const getOwnerRepos = (owner) => {
+    const key = owner.toLowerCase();
+    if (!reposByOwner.has(key)) {
+      const name = encodeURIComponent(owner);
+      reposByOwner.set(
+        key,
+        (async () => {
+          const org = await getJsonResponse(
+            `/api/gitea/remote-repos/git.door43.org/${name}`,
+            isCancelled,
+          );
+          if (org.ok) return org;
+          return getJsonResponse(
+            `/api/gitea/user-remote-repos/git.door43.org/${name}`,
+            isCancelled,
+          );
+        })(),
+      );
+    }
+    return reposByOwner.get(key);
+  };
 
   const checkNext = async () => {
     while (nextIndex < localRepos.length) {
       const index = nextIndex++;
       const { path, parts, summary } = localRepos[index];
-      const response = await getDoor43Json(
-        `/api/v1/repos/${encodeURIComponent(parts[1])}/${encodeURIComponent(parts[2])}`,
-        isCancelled,
-      );
+      const response = await getOwnerRepos(parts[1]);
       if (response.cancelled) return;
       if (!response.ok) {
         results[index] = { ok: false, error: `${path}: ${response.error}` };
         continue;
       }
-      const repo = response.data;
-      if (
-        typeof repo?.name !== "string" ||
-        repo.name.toLowerCase() !== parts[2].toLowerCase()
-      ) {
+      const repo = Array.isArray(response.data)
+        ? response.data.find(
+            (item) => item?.name?.toLowerCase() === parts[2].toLowerCase(),
+          )
+        : undefined;
+      if (!repo) {
         results[index] = {
           ok: false,
           error: `Invalid repository response for ${path}`,
@@ -50,7 +71,6 @@ export async function findDoor43Updates(localSummaries, isCancelled) {
               ? repo.abbreviation
               : repo.name,
           owner: { login: parts[1] },
-          released: repo.catalog?.latest?.released,
         },
         timestamp: summary.timestamp,
       };

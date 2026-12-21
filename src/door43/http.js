@@ -1,8 +1,5 @@
 import { getJson } from "pankosmia-lib/http";
 
-export const DOOR43_HOST = "git.door43.org";
-export const SEARCH_PAGE_SIZE = 100;
-
 export async function getJsonResponse(url, isCancelled) {
   if (isCancelled?.()) {
     return { ok: false, cancelled: true };
@@ -22,8 +19,4 @@ export async function getJsonResponse(url, isCancelled) {
     };
   }
   return { ok: true, data: response.json };
-}
-
-export function getDoor43Json(path, isCancelled) {
-  return getJsonResponse(`https://${DOOR43_HOST}${path}`, isCancelled);
 }

@@ -1,52 +1,51 @@
-import { getDoor43Json } from "./http.js";
+import { getJsonResponse } from "./http.js";
 
 export async function searchDoor43Owners(query, isCancelled) {
-  const userParams = new URLSearchParams({ q: query, limit: "50" });
   const getOrganizations = async () => {
-    const organizations = [];
-    let page = 1;
-    let limit = 50;
-    while (true) {
-      const result = await getDoor43Json(
-        `/api/v1/orgs?limit=${limit}&page=${page}`,
-        isCancelled,
-      );
-      if (!result.ok) return result;
-      const batch = result.data;
-      if (
-        !Array.isArray(batch) ||
-        batch.some((org) => typeof org?.username !== "string" || !org.username)
-      ) {
-        return { ok: false, error: "Invalid Door43 organizations response" };
-      }
-      organizations.push(...batch);
-      if (batch.length < limit) return { ok: true, data: organizations };
-      page += 1;
+    const result = await getJsonResponse(
+      `/api/gitea/orgs/git.door43.org`,
+      isCancelled,
+    );
+    if (!result.ok) return result;
+    if (
+      !Array.isArray(result.data) ||
+      result.data.some((org) => typeof org !== "string" || !org)
+    ) {
+      return { ok: false, error: "Invalid Door43 organizations response" };
     }
+    return result;
+  };
+  const getUsers = async () => {
+    const result = await getJsonResponse(
+      `/api/gitea/users/git.door43.org?query=${encodeURIComponent(query)}`,
+      isCancelled,
+    );
+    if (!result.ok) return result;
+    if (
+      !Array.isArray(result.data) ||
+      result.data.some((user) => typeof user?.name !== "string" || !user.name)
+    ) {
+      return { ok: false, error: "Invalid Door43 users response" };
+    }
+    return result;
   };
   const [userResult, organizationResult] = await Promise.all([
-    getDoor43Json(`/api/v1/users/search?${userParams}`, isCancelled),
+    getUsers(),
     getOrganizations(),
   ]);
-  if (!userResult.ok) return userResult;
-  if (!organizationResult.ok) return organizationResult;
-  const users = userResult.data;
-  const organizations = organizationResult.data;
-  if (
-    users?.ok !== true ||
-    !Array.isArray(users.data) ||
-    users.data.some(
-      (user) => typeof user?.username !== "string" || !user.username,
-    )
-  ) {
-    return { ok: false, error: "Invalid Door43 users response" };
+  if (userResult.cancelled || organizationResult.cancelled) {
+    return userResult.cancelled ? userResult : organizationResult;
   }
+  // Un échec d'une seule source ne doit pas masquer les résultats de l'autre.
+  if (!userResult.ok && !organizationResult.ok) return userResult;
+  const users = userResult.ok ? userResult.data : [];
+  const organizations = organizationResult.ok ? organizationResult.data : [];
   const normalizedQuery = query.toLowerCase();
   const matches = [
     ...organizations
-      .filter((org) => org.username.toLowerCase().includes(normalizedQuery))
-      .map(({ username }) => ({ username, type: "organization" })),
-    ...users.data.map(({ username }) => ({ username, type: "user" })),
+      .filter((org) => org.toLowerCase().includes(normalizedQuery))
+      .map((username) => ({ username, type: "organization" })),
+    ...users.map(({ name }) => ({ username: name, type: "user" })),
   ];
   const owners = new Map(
     matches.map((owner) => [owner.username.toLowerCase(), owner]),
@@ -54,6 +53,6 @@ export async function searchDoor43Owners(query, isCancelled) {
   return {
     ok: true,
     owners: [...owners.values()],
-    usersTruncated: users.data.length === 50,
+    usersTruncated: users.length === 50,
   };
 }

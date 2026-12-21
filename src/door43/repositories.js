@@ -1,40 +1,28 @@
-import {
-  DOOR43_HOST,
-  SEARCH_PAGE_SIZE,
-  getDoor43Json,
-  getJsonResponse,
-} from "./http.js";
+import { getJsonResponse } from "./http.js";
 
-export async function searchDoor43(query, page, isCancelled, tcReady = false) {
-  const params = new URLSearchParams({
-    q: query || " ",
-    sort: "stars",
-    limit: String(SEARCH_PAGE_SIZE),
-    page: String(page),
-  });
-  if (tcReady) params.set("topic", "tc-ready");
-  if (!query) params.set("order", "desc");
-  const response = await getDoor43Json(
-    `/api/v1/repos/search?${params}`,
+export async function searchDoor43(query, isCancelled, tcReady = false) {
+  const response = await getJsonResponse(
+    `/api/gitea/remote-repo-search/git.door43.org?query=${encodeURIComponent(query || " ")}${tcReady ? "&tcready" : ""}`,
     isCancelled,
   );
   if (!response.ok) return response;
   const result = response.data;
   if (
-    !result ||
-    result.ok !== true ||
-    !Array.isArray(result.data) ||
-    result.data.some(
+    !Array.isArray(result) ||
+    result.some(
       (repo) =>
         typeof repo?.name !== "string" ||
         !repo.name ||
-        typeof repo.owner?.login !== "string" ||
-        !repo.owner.login,
+        typeof repo.owner !== "string" ||
+        !repo.owner,
     )
   ) {
     return { ok: false, error: "Invalid Door43 search response" };
   }
-  return { ok: true, repos: result.data };
+  return {
+    ok: true,
+    repos: result.map((repo) => ({ ...repo, owner: { login: repo.owner } })),
+  };
 }
 
 export async function searchDoor43Collections(
@@ -45,12 +33,12 @@ export async function searchDoor43Collections(
   tcReady = false,
 ) {
   if (collections.length === 0) {
-    const result = await searchDoor43(query, page, isCancelled, tcReady);
+    const result = await searchDoor43(query, isCancelled, tcReady);
     if (!result.ok) return result;
     return {
       ok: true,
       repos: result.repos,
-      hasMore: result.repos.length === SEARCH_PAGE_SIZE,
+      hasMore: false,
     };
   }
   const batches = await Promise.all(
@@ -58,7 +46,7 @@ export async function searchDoor43Collections(
       const parts = collection.value.split("/");
       if (
         parts.length !== 2 ||
-        parts[0].toLowerCase() !== DOOR43_HOST ||
+        parts[0].toLowerCase() !== "git.door43.org" ||
         !parts[1] ||
         !["organization", "user"].includes(collection.type)
       ) {
@@ -72,7 +60,7 @@ export async function searchDoor43Collections(
           ? "remote-repos"
           : "user-remote-repos";
       const response = await getJsonResponse(
-        `/api/gitea/${endpoint}/${DOOR43_HOST}/${encodeURIComponent(parts[1])}`,
+        `/api/gitea/${endpoint}/git.door43.org/${encodeURIComponent(parts[1])}`,
         isCancelled,
       );
       if (!response.ok) return response;

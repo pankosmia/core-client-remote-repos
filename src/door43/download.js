@@ -1,5 +1,3 @@
-import { DOOR43_HOST } from "./http.js";
-
 export async function downloadBurrito({
   remoteRepoPath,
   postType,
@@ -20,22 +18,21 @@ export async function downloadBurrito({
     };
   }
   const [, owner, repo] = remoteRepoPath.split("/");
+  const response = await getJson(
+    `/api/gitea/remote-repos/git.door43.org/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`,
+    debug,
+  );
+  if (!response.ok) return response;
+  if (!Array.isArray(response.json)) {
+    return {
+      ok: false,
+      status: 0,
+      error: { reason: "Invalid branch response" },
+    };
+  }
+  const branchNames = response.json.map((b) => b?.name ?? b);
   for (const branch of ["main", "scribe-main"]) {
-    const response = await getJson(
-      `https://${DOOR43_HOST}/api/v1/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches/${branch}`,
-      debug,
-    );
-    if (!response.ok) {
-      if (response.status === 404) continue;
-      return response;
-    }
-    if (response.json?.name !== branch) {
-      return {
-        ok: false,
-        status: 0,
-        error: { reason: "Invalid branch response" },
-      };
-    }
+    if (!branchNames.includes(branch)) continue;
     return postEmpty(
       `/api/git/clone-repo/${path}?branch=${encodeURIComponent(branch)}`,
       debug,
