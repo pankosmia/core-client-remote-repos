@@ -4,7 +4,7 @@ export async function getJsonResponse(url, isCancelled) {
   if (isCancelled?.()) {
     return { ok: false, cancelled: true };
   }
-  const response = await getJson(url);
+  const response = await getJson(url, true); // Hardwired debug for now, should pass in system value
   if (isCancelled?.()) {
     return { ok: false, cancelled: true };
   }

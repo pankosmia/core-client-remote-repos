@@ -3,7 +3,7 @@
   "require": {
     "net": true
   },
-  "minServerVersion": "0.16.1",
+  "minServerVersion": "0.25.7",
   "exclude_from_menu": true,
   "exclude_from_dashboard": true,
   "endpoints": {
